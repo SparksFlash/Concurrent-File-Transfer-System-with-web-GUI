@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Download - File Server{% endblock %}
+
+{% block content %}
+<div class="download-header">
+    <h1><i class="fas fa-download"></i> File Download</h1>
+    <p class="download-subtitle">Download files from the concurrent file server</p>
+</div>
+
+<div class="download-content">
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-file-download"></i> Available Files</h3>
+        </div>
+        <div class="card-body">
+            <div id="files-list" class="files-grid">
+                <!-- Files will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-play-circle"></i> Download Progress</h3>
+        </div>
+        <div class="card-body">
+            <div id="download-progress" class="progress-container">
+                <div class="progress-info">
+                    <div id="progress-text">Select a file to start download</div>
+                    <div id="progress-percentage">0%</div>
+                </div>
+                <div class="progress-bar-large">
+                    <div id="progress-fill" class="progress-fill-large"></div>
+                </div>
+                <div id="download-details" class="download-details"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Load available files
+    function loadFiles() {
+        fetch('/api/available-files')
+            .then(response => response.json())
+            .then(files => {
+                const filesList = document.getElementById('files-list');
+                if (files.length === 0) {
+                    filesList.innerHTML = '<div class="empty-state">No files available for download</div>';
+                } else {
+                    filesList.innerHTML = files.map(file => `
+                        <div class="file-card" onclick="downloadFile('${file.name}')">
+                            <div class="file-icon">
+                                <i class="fas fa-file"></i>
+                            </div>
+                            <div class="file-content">
+                                <h4 class="file-name">${file.name}</h4>
+                                <p class="file-size">${file.size}</p>
+                            </div>
+                            <div class="file-action">
+                                <i class="fas fa-download"></i>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            });
+    }
+
+    // Download file function using HTTP streaming (fetch)
+    async function downloadFile(filename) {
+        const progressText = document.getElementById('progress-text');
+        const progressPercentage = document.getElementById('progress-percentage');
+        const progressFill = document.getElementById('progress-fill');
+        const downloadDetails = document.getElementById('download-details');
+
+        progressText.textContent = `Downloading: ${filename}`;
+        progressPercentage.textContent = '0%';
+        progressFill.style.width = '0%';
+        progressFill.style.backgroundColor = '';
+        downloadDetails.innerHTML = '';
+
+        try {
+            const resp = await fetch(`/api/download/${encodeURIComponent(filename)}`);
+            if (!resp.ok) {
+                const err = await resp.json().catch(() => ({}));
+                progressText.textContent = `Error: ${err.error || resp.statusText}`;
+                progressFill.style.backgroundColor = '#e74c3c';
+                return;
+            }
+
+            const contentLength = resp.headers.get('Content-Length');
+            const total = contentLength ? parseInt(contentLength, 10) : NaN;
+            const reader = resp.body.getReader();
+            const chunks = [];
+            let received = 0;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                chunks.push(value);
+                received += value.length;
+
+                const percent = Number.isFinite(total) ? Math.round((received / total) * 100) : 0;
+                progressPercentage.textContent = Number.isFinite(total) ? `${percent}%` : `${formatBytes(received)}`;
+                progressFill.style.width = Number.isFinite(total) ? `${percent}%` : '100%';
+                downloadDetails.innerHTML = `
+                    <div class="detail-item">
+                        <span>Transferred:</span>
+                        <span>${formatBytes(received)}${Number.isFinite(total) ? ' / ' + formatBytes(total) : ''}</span>
+                    </div>
+                `;
+            }
+
+            progressText.textContent = 'Download completed!';
+            progressPercentage.textContent = '100%';
+            progressFill.style.width = '100%';
+
+            // Concatenate chunks into a single Blob and trigger download
+            const blob = new Blob(chunks, { type: resp.headers.get('Content-Type') || 'application/octet-stream' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+
+        } catch (err) {
+            progressText.textContent = `Error: ${err.message}`;
+            progressFill.style.backgroundColor = '#e74c3c';
+        }
+    }
+
+    // Format bytes to human readable format
+    function formatBytes(bytes, decimals = 2) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const dm = decimals < 0 ? 0 : decimals;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+
+    // Load files on page load
+    loadFiles();
+</script>
+{% endblock %}
