@@ -6,16 +6,14 @@ from flask import Flask, render_template, jsonify, send_file
 from server.file_server import ConcurrentFileServer
 from config import Config
 
-# Initialize configuration
 Config.init_app()
 
-# Create sample files
 def create_sample_files():
     """Create sample files for testing"""
     sample_files = {
-        'sample1.txt': 'This is sample file 1 content. ' * 100,  # ~2.8KB
-        'sample2.txt': 'This is sample file 2 content. ' * 500,  # ~14KB
-        'sample3.txt': 'This is sample file 3 content. ' * 1000, # ~28KB
+        'sample1.txt': 'This is sample file 1 content. ' * 100,  
+        'sample2.txt': 'This is sample file 2 content. ' * 500,  
+        'sample3.txt': 'This is sample file 3 content. ' * 1000,
         'document.pdf': 'PDF sample content (simulated). ' * 200,
         'image.jpg': 'JPEG sample content (simulated). ' * 150
     }
@@ -106,7 +104,6 @@ def format_bytes(size):
         size /= 1024.0
     return f"{size:.2f} TB"
 
-# Add format_bytes to utils for templates (use SimpleNamespace to avoid method binding)
 import sys
 import types
 current_module = sys.modules[__name__]
@@ -120,11 +117,11 @@ if __name__ == '__main__':
     file_server_thread = threading.Thread(target=start_file_server, daemon=True)
     file_server_thread.start()
     
-    print("🚀 Starting File Server...")
-    print(f"📁 File Server running on {Config.HOST}:{Config.PORT}")
-    print(f"🌐 Web Interface running on http://{Config.HOST}:{Config.WEB_PORT}")
-    print("💡 Access the web interface in your browser!")
-    print("⏹️  Press Ctrl+C to stop the server")
+    print("Starting File Server...")
+    print(f"File Server running on {Config.HOST}:{Config.PORT}")
+    print(f"Web Interface running on http://{Config.HOST}:{Config.WEB_PORT}")
+    print("Access the web interface in your browser!")
+    print("Press Ctrl+C to stop the server")
     
     # Start Flask web interface
     try:
@@ -135,6 +132,6 @@ if __name__ == '__main__':
             use_reloader=False
         )
     except KeyboardInterrupt:
-        print("\n🛑 Shutting down servers...")
+        print("\nShutting down servers...")
         file_server.stop_server()
-        print("✅ Servers stopped gracefully")
+        print("Servers stopped gracefully")

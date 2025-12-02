@@ -42,26 +42,25 @@ class ConcurrentFileServer:
             self.server_socket.listen(10)  # Increased backlog
             
             self.running = True
-            self.logger.info(f"🚀 File Server started on {self.host}:{self.port}")
-            self.logger.info(f"📁 Serving files from: {os.path.abspath(self.file_directory)}")
+            self.logger.info(f"File Server started on {self.host}:{self.port}")
+            self.logger.info(f"Serving files from: {os.path.abspath(self.file_directory)}")
             
             while self.running:
                 try:
                     client_socket, client_address = self.server_socket.accept()
                     self.connection_stats['total_connections'] += 1
-                    self.logger.info(f"🔗 New connection from {client_address}")
+                    self.logger.info(f"New connection from {client_address}")
                     
-                    # Receive filename from client
+            
                     filename_data = client_socket.recv(1024).decode().strip()
                     if not filename_data:
                         client_socket.close()
                         continue
-                    
-                    # Create full file path
+            
                     full_path = os.path.join(self.file_directory, filename_data)
                     thread_id = f"{client_address[0]}_{int(time.time())}"
                     
-                    # Create and start handler thread
+
                     handler = FileHandlerThread(
                         client_socket, 
                         client_address, 
@@ -72,7 +71,7 @@ class ConcurrentFileServer:
                     handler.start()
                     self.active_threads[thread_id] = handler
                     
-                    # Clean up finished threads
+
                     self._cleanup_threads()
                     
                 except socket.error as e:
@@ -109,7 +108,7 @@ class ConcurrentFileServer:
             if thread.is_alive():
                 thread.join(timeout=5)
                 
-        self.logger.info("🛑 File server stopped")
+        self.logger.info("File server stopped")
         
     def get_server_status(self):
         """Get comprehensive server status information"""
